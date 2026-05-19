@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="az">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReadyTable — Ağıllı Sifariş Sistemi</title>
+  <meta name="description" content="ReadyTable: Restoranlar üçün ağıllı sifariş, rezerv və menyu idarəetmə sistemi." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    .hidden-view {
+      display: none;
+    }
+
+    #customerMap,
+    #adminMap {
+      height: 430px;
+      border-radius: 24px;
+    }
+
+    .leaflet-container {
+      z-index: 1;
+    }
+
+    /* Hover & transition effects */
+    button {
+      transition: all 0.18s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .card {
+      transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .card:hover {
+      box-shadow: 0 12px 32px rgba(249, 115, 22, 0.13);
+      transform: translateY(-2px);
+    }
+
+    /* Toast notification */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 20px;
+      border-radius: 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+      animation: toastIn 0.3s ease forwards;
+      pointer-events: auto;
+      min-width: 220px;
+    }
+
+    .toast.success {
+      background: #ecfdf5;
+      color: #065f46;
+      border-left: 4px solid #10b981;
+    }
+
+    .toast.error {
+      background: #fef2f2;
+      color: #7f1d1d;
+      border-left: 4px solid #ef4444;
+    }
+
+    .toast.info {
+      background: #eff6ff;
+      color: #1e3a5f;
+      border-left: 4px solid #3b82f6;
+    }
+
+    .toast.warn {
+      background: #fffbeb;
+      color: #78350f;
+      border-left: 4px solid #f59e0b;
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateX(40px);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    @keyframes toastOut {
+      from {
+        opacity: 1;
+      }
+
+      to {
+        opacity: 0;
+        transform: translateX(40px);
+      }
+    }
+
+    /* Modal overlay */
+   
+
+    /* Nav active state */
+    .nav-btn {
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+
+    .nav-btn.active {
+      background: #fff !important;
+      color: #ea580c !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.13);
+    }
+
+    /* Fade-in for sections */
+    .section-fade {
+      animation: fadeUp 0.35s ease both;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-orange-50 text-slate-800">
+  <!-- Toast container -->
+  <div id="toast-container"></div>
+
+  <!-- Confirm modal -->
+  <!-- <div id="confirm-modal">
+    <div id="confirm-box">
+      <div style="font-size:2rem;margin-bottom:10px;">⚠️</div>
+      <p id="confirm-text" class="font-semibold text-slate-700 mb-6"></p>
+      <div class="flex gap-3 justify-center">
+        <button id="confirm-yes" class="bg-red-500 text-white px-6 py-2 rounded-xl font-bold">Bəli</button>
+        <button id="confirm-no" class="bg-slate-100 text-slate-700 px-6 py-2 rounded-xl font-bold"
+          onclick="closeConfirm()">Ləğv et</button>
+      </div>
+    </div>
+  </div> -->
+  <header
+    class="sticky top-0 z-40 backdrop-blur-md bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 text-white shadow-lg border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 md:px-6 py-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+
+        <div class="flex items-center gap-3">
+          <div
+            class="w-11 h-11 rounded-2xl bg-white/20 border border-white/20 flex items-center justify-center text-2xl shadow-md">
+            🍽
+          </div>
+          <div>
+            <h1 class="text-xl md:text-2xl font-extrabold tracking-tight leading-none">
+              ReadyTable
+            </h1>
+            <p class="text-xs md:text-sm text-orange-100 mt-1 font-medium tracking-wide">
+              Ağıllı Sifariş Sistemi
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 md:gap-3">
+          <button id="nav-home" onclick="showView('home')"
+            class="nav-btn px-4 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-sm font-semibold hover:bg-white/20 hover:scale-105 transition duration-300 shadow-sm">
+            🏠 Ana səhifə
+          </button>
+
+          <button id="nav-customer" onclick="showView('customer')"
+            class="nav-btn px-4 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-sm font-semibold hover:bg-white/20 hover:scale-105 transition duration-300 shadow-sm">
+            👤 Müştəri
+          </button>
+          <button id="nav-admin" onclick="showView('admin')"
+            class="nav-btn px-4 py-2.5 rounded-2xl bg-slate-900/80 border border-white/10 text-sm font-semibold hover:bg-slate-800 hover:scale-105 transition duration-300 shadow-md">
+            ⚙️ Admin
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-8">
+    <section id="homeView" class="px-4 py-8">
+      <div
+        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-500 via-amber-500 to-yellow-400 shadow-2xl">
+
+        <div class="absolute inset-0 bg-black/10"></div>
+
+        <div class="relative z-10 flex flex-col justify-between min-h-[52vh] p-8 md:p-12 lg:p-16">
+
+          <div class="max-w-3xl">
+
+
+            <h2 class="text-3xl md:text-5xl font-extrabold leading-tight mb-6">
+              Real işləyən <span class="text-slate-900">xəritəli prototip</span>
+            </h2>
+
+            <!-- <p class="text-base md:text-lg leading-7 md:leading-8 text-white/95 max-w-2xl">
+              Bu versiyada artıq demo şəkil yox, real xəritə var. Admin xəritəyə klik edib restoran əlavə edir,
+              müştəri isə həmin restoranları xəritədə marker kimi görür, seçir və sifariş verir.
+            </p> -->
+          </div>
+
+          <div class="mt-10 flex flex-col sm:flex-row flex-wrap gap-4">
+            <button onclick="showView('customer')"
+              class="px-6 py-3 rounded-2xl bg-white text-orange-600 font-bold shadow-lg hover:scale-105 hover:shadow-xl transition duration-300">
+              Müştəri panelinə keç
+            </button>
+
+            <button onclick="showView('admin')"
+              class="px-6 py-3 rounded-2xl bg-slate-900 text-white font-bold shadow-lg hover:scale-105 hover:bg-slate-800 transition duration-300">
+              Admin panelinə keç
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <section id="customerView" class="hidden-view space-y-8">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-3xl font-extrabold text-orange-600">Müştəri paneli</h2>
+          <p class="text-slate-600">Xəritədə restoranlara bax, obyekt seç və sifariş et</p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="showCustomerTab('restaurants', event)"
+            class="customer-tab px-4 py-2 rounded-xl bg-orange-500 text-white font-bold">Obyektlər</button>
+          <button onclick="showCustomerTab('menu', event)"
+            class="customer-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">Menyu</button>
+          
+          <button onclick="showCustomerTab('tracking', event)"
+            class="customer-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">İzləmə</button>
+          <button onclick="showCustomerTab('reservation', event)"
+            class="customer-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">Rezerv</button>
+        </div>
+      </div>
+
+      <div id="customer-restaurants" class="customer-section space-y-6">
+        <div class="bg-white rounded-3xl p-4 shadow-md">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 px-2">
+            <div>
+              <h3 class="text-2xl font-extrabold text-orange-600">Xəritədə yaxın obyektlər</h3>
+              <p class="text-slate-600">Markerlərə klik et, məlumatlara bax və obyekti seç.</p>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <button onclick="locateUser()" class="bg-slate-900 text-white px-4 py-3 rounded-2xl font-bold">Mənim
+                yerim</button>
+              <button onclick="focusNearestRestaurant()"
+                class="bg-orange-500 text-white px-4 py-3 rounded-2xl font-bold">Ən yaxın obyekti göstər</button>
+            </div>
+          </div>
+          <div id="customerMap"></div>
+          <p id="locationMessage" class="mt-3 text-sm font-semibold text-slate-600"></p>
+        </div>
+        <div id="restaurantCards" class="grid md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </div>
+
+      <div id="customer-menu" class="customer-section hidden-view space-y-5">
+  <div class="bg-white rounded-3xl p-6 shadow-md">
+    <h3 class="text-2xl font-extrabold mb-2">Seçilmiş obyekt</h3>
+    <p id="selectedRestaurantInfo" class="text-slate-600">Hələ obyekt seçilməyib.</p>
+  </div>
+
+  <div id="menuList" class="grid md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+  <!-- İnline səbət + sifariş -->
+  <div id="inlineCartBox" class="hidden bg-white rounded-3xl p-6 shadow-md">
+    <h3 class="text-2xl font-extrabold mb-4">🛒 Səbət</h3>
+    <div id="inlineCartItems" class="space-y-3 mb-4"></div>
+    <div class="flex items-center justify-between mb-4">
+      <span class="font-semibold text-slate-600">Ümumi məbləğ:</span>
+      <span id="inlineCartTotal" class="font-extrabold text-orange-600 text-lg">0 AZN</span>
+    </div>
+    <label class="block text-sm font-semibold text-slate-600 mb-1">Sifariş vaxtı (optional)</label>
+    <input
+      id="inlineOrderTime"
+      type="datetime-local"
+      class="w-full mb-2 border rounded-2xl px-4 py-3"
+      onfocus="setMinDateTime('inlineOrderTime')"
+      oninput="setMinDateTime('inlineOrderTime')"
+    />
+    <p id="inlineOrderTimeError" class="text-red-500 text-sm font-semibold hidden mb-2">
+      ⛔ Keçmiş vaxt seçmək olmaz.
+    </p>
+    <button
+      onclick="placeOrderInline()"
+      class="w-full bg-orange-500 text-white py-3 rounded-2xl font-bold mt-2"
+    >Sifariş ver</button>
+    <p id="inlineCartMessage" class="mt-3 text-sm font-semibold"></p>
+  </div>
+</div>
+
+      
+
+      <div id="customer-tracking" class="customer-section hidden-view bg-white rounded-3xl p-6 shadow-md">
+        <h3 class="text-2xl font-extrabold mb-4">Sifariş izləmə</h3>
+        <div id="trackingList" class="space-y-4"></div>
+      </div>
+
+      <div id="customer-reservation" class="customer-section h-[370px] hidden-view grid lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Masa rezerv et</h3>
+          <input id="reservationName" type="text" placeholder="Ad soyad"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <input id="reservationPeople" type="number" min="1" placeholder="Nəfər sayı"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <input id="reservationTime" type="datetime-local" class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <button onclick="createReservation()"
+            class="bg-orange-500 text-white px-5 py-3 rounded-2xl font-bold w-full">Rezerv yarat</button>
+          <p id="reservationMessage" class="mt-3 font-semibold"></p>
+        </div>
+        <div class="bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Rezervlərim</h3>
+          <div id="reservationList" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="adminView" class="hidden-view space-y-8">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-3xl font-extrabold text-orange-600">Admin panel</h2>
+          <p class="text-slate-600">Restoran, menyu, sifariş, rezerv və endirimlərin idarəsi</p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="showAdminTab('dashboard', event)"
+            class="admin-tab px-4 py-2 rounded-xl bg-orange-500 text-white font-bold">Dashboard</button>
+          <button onclick="showAdminTab('restaurants', event)"
+            class="admin-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">Restoranlar</button>
+          <button onclick="showAdminTab('menu', event)"
+            class="admin-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">Menyu</button>
+          <button onclick="showAdminTab('orders', event)"
+            class="admin-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">Sifarişlər</button>
+          <button onclick="showAdminTab('reservations', event)"
+            class="admin-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">Rezervlər</button>
+          <button onclick="showAdminTab('discounts', event)"
+            class="admin-tab px-4 py-2 rounded-xl bg-white text-slate-700 font-bold">Endirimlər</button>
+        </div>
+      </div>
+
+      <div id="admin-dashboard" class="admin-section grid md:grid-cols-2 lg:grid-cols-4 gap-5"></div>
+
+      <div id="admin-restaurants" class="admin-section hidden-view grid lg:grid-cols-5 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Yeni restoran əlavə et</h3>
+          <input id="restaurantName" type="text" placeholder="Restoran adı"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <input id="restaurantTables" type="number" min="1" placeholder="Masa sayı"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <input id="restaurantLat" type="number" step="any" placeholder="Latitude"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <input id="restaurantLng" type="number" step="any" placeholder="Longitude"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <p class="text-sm text-slate-500 mb-4">Xəritəyə klik et, latitude və longitude avtomatik dolsun.</p>
+          <button onclick="addRestaurant()"
+            class="bg-orange-500 text-white px-5 py-3 rounded-2xl font-bold w-full">Restoran əlavə et</button>
+          <p id="restaurantMessage" class="mt-3 font-semibold"></p>
+        </div>
+        <div class="lg:col-span-3 bg-white rounded-3xl p-6 shadow-md">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-2xl font-extrabold text-orange-600">Restoran xəritə redaktoru</h3>
+              <p class="text-slate-600">Xəritədə istənilən nöqtəyə klik edib yeni restoran yerləşdir.</p>
+            </div>
+            <button onclick="locateAdminMap()" class="bg-slate-900 text-white px-4 py-3 rounded-2xl font-bold">Yeri
+              tap</button>
+          </div>
+          <div id="adminMap"></div>
+        </div>
+        <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Restoran siyahısı</h3>
+          <div id="adminRestaurantList" class="grid md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </div>
+      </div>
+
+      <div id="admin-menu" class="admin-section hidden-view grid lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Yeni məhsul əlavə et</h3>
+          <select id="menuRestaurant" onchange="renderAdminMenu()"
+            class="w-full mb-3 border rounded-2xl px-4 py-3"></select>
+          <input id="menuName" type="text" placeholder="Məhsul adı" class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <input id="menuPrice" type="number" min="1" placeholder="Qiymət"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <button onclick="addMenuItem()" class="bg-orange-500 text-white px-5 py-3 rounded-2xl font-bold w-full">Əlavə
+            et</button>
+          <p id="menuMessage" class="mt-3 font-semibold"></p>
+        </div>
+        <div class="lg:col-span-2 bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Menyu siyahısı</h3>
+          <div id="adminMenuList" class="grid md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+
+      <div id="admin-orders" class="admin-section hidden-view bg-white rounded-3xl p-6 shadow-md">
+        <h3 class="text-2xl font-extrabold mb-4">Gələn sifarişlər</h3>
+        <div id="adminOrdersList" class="space-y-4"></div>
+      </div>
+
+      <div id="admin-reservations" class="admin-section hidden-view bg-white rounded-3xl p-6 shadow-md">
+        <h3 class="text-2xl font-extrabold mb-4">Rezervlər</h3>
+        <div id="adminReservationsList" class="space-y-4"></div>
+      </div>
+
+      <div id="admin-discounts" class="admin-section hidden-view grid lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Endirim yarat</h3>
+          <select id="discountRestaurant" class="w-full mb-3 border rounded-2xl px-4 py-3"></select>
+          <input id="discountTitle" type="text" placeholder="Kampaniya adı"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <input id="discountPercent" type="number" min="1" max="90" placeholder="Endirim faizi"
+            class="w-full mb-3 border rounded-2xl px-4 py-3" />
+          <button onclick="addDiscount()" class="bg-orange-500 text-white px-5 py-3 rounded-2xl font-bold w-full">Tətbiq
+            et</button>
+          <p id="discountMessage" class="mt-3 font-semibold"></p>
+        </div>
+        <div class="lg:col-span-2 bg-white rounded-3xl p-6 shadow-md">
+          <h3 class="text-2xl font-extrabold mb-4">Aktiv kampaniyalar</h3>
+          <div id="discountList" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mt-16 border-t border-orange-100 bg-white">
+    <div class="max-w-7xl mx-auto px-4 py-8 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center text-white font-black text-lg">🍽
+        </div>
+        <div>
+          <span class="font-extrabold text-slate-800">ReadyTable</span>
+          <p class="text-xs text-slate-400">Ağıllı Sifariş Sistemi Prototipi</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-400">© 2026 ReadyTable. Bütün hüquqlar qorunur.</p>
+    </div>
+  </footer>
+  <div id="confirm-modal" class="fixed inset-0 bg-black/40 items-center justify-center hidden z-50">
+  <div class="bg-white p-6 rounded-2xl shadow-lg w-[320px] text-center">
+    <p id="confirm-text" class="text-lg font-semibold mb-4">Əminsən?</p>
+
+    <div class="flex gap-2">
+      <button id="confirm-yes"
+        class="flex-1 bg-red-500 text-white py-2 rounded-xl font-bold">
+        Bəli
+      </button>
+
+      <button id="confirm-no"
+        class="flex-1 bg-gray-200 py-2 rounded-xl font-bold">
+        Xeyr
+      </button>
+    </div>
+  </div>
+</div>
+<div id="order-confirm-modal" class="fixed inset-0 bg-black/40 items-center justify-center hidden z-50">
+  <div class="bg-white p-6 rounded-2xl shadow-lg w-[380px] text-center">
+    <div class="text-3xl mb-3">🛒</div>
+
+    <p id="order-confirm-text" class="text-lg font-semibold mb-4">
+      Sifarişi təsdiqləyirsən?
+    </p>
+
+    <div id="order-confirm-items" class="text-left bg-orange-50 rounded-2xl p-4 mb-4 space-y-2 max-h-[220px] overflow-auto"></div>
+
+    <p class="font-bold text-orange-600 mb-4">
+      Toplam: <span id="order-confirm-total">0 AZN</span>
+    </p>
+
+    <div class="flex gap-2">
+      <button id="order-confirm-yes"
+        class="flex-1 bg-orange-500 text-white py-2 rounded-xl font-bold">
+        Bəli
+      </button>
+
+      <button id="order-confirm-no"
+        class="flex-1 bg-gray-200 py-2 rounded-xl font-bold">
+        Xeyr
+      </button>
+    </div>
+  </div>
+</div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
